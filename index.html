@@ -880,6 +880,14 @@ function medicionPendiente(c){
  const p=c.prog;if(!p)return null;const h=today(),f=[0,28,56,84].map(n=>addDias(p.inicio,n)).filter(x=>x<=h).at(-1);
  return f&&!(c.historial||[]).some(x=>x.fecha>=addDias(f,-3)&&+x.cintura>0)?f:null;
 }
+/* ---- Calentamiento de hombro, cada dos días (reel de shoulder.comeback; la dosis es nuestra) ---- */
+const CAL_H=[
+ {id:'rot_pared',n:'Rotaciones del brazo en la pared',d:'2 × 10 por brazo',m:['rotacion'],t:()=>'De lado a la pared, brazo estirado a la altura del hombro y puño apoyado. Gira todo el brazo hacia delante y hacia atrás, despacio.'},
+ {id:'angeles',n:'Ángeles con banda',d:'2 × 10',m:['lateral'],t:c=>'De pie, con la banda sujeta delante de ti y un extremo en cada mano. Sube los brazos estirados por los lados, como si hicieras un ángel en la nieve, y baja lento. '+(siP(permiso(c,'empuje_v'))?'Llega arriba solo si no molesta.':'Súbelos solo hasta la altura del hombro mientras el fisio no te permita pasar de ahí.')},
+ {id:'ext_rot',n:'Brazos atrás y afuera con banda',d:'2 × 12',m:['rotacion','posterior'],t:()=>'Banda en las muñecas y brazos estirados junto al cuerpo. Llévalos un poco hacia atrás, gira las palmas hacia fuera y separa las manos. Aguanta 2 segundos.'}];
+/* Lo que el fisio prohíbe no sale */
+const calLista=c=>(c.lesiones||[]).includes('hombro')&&c.calHombro!=='no'?CAL_H.filter(x=>!x.m.some(k=>permiso(c,k)==='no')):[];
+function calToca(c,f=today()){const u=(c.sesiones||[]).filter(s=>(s.cal||[]).length).at(-1);return!u||difDias(u.fecha,f)>=2}
 function nuevaSesion(d,F){return{id:d.id,n:d.n,fecha:today(),ramp:!!F.ramp,ex:d.ex.map(x=>({id:x.e.id,cat:x.cat,reps:x.reps,rest:x.rest,rpe:x.rpe,suave:!!x.suave,ss:!!x.ss,dolor:0,sets:Array.from({length:x.sets},()=>({kg:'',reps:'',ok:false}))})),cardio:d.cardio?{min:d.cardio,ok:false}:null,fisio:{}}}
 
 /* ================= DIETA ================= */
@@ -1216,6 +1224,13 @@ function inicioCard(c){
   ${c.lesiones.length?'<div class="note warn">Has marcado lesiones: enseña el plan a tu médico o a tu fisio antes de empezar.</div>':''}
   <div class="row"><button class="primary" data-act="progstart">Empezar programa</button><button class="ghost" data-tab="ficha">Revisar mi ficha</button></div></div>`;
 }
+function calHTML(c,s){
+ const l=calLista(c);if(!l.length)return'';
+ if(!calToca(c,s?s.fecha:today()))return s?'<div class="note">Hoy no toca el calentamiento de hombro: se hace cada dos días.</div>':'';
+ const sin=l.some(x=>x.m.some(k=>!permiso(c,k))),hechos=(s&&s.cal)||[];
+ return`<div class="card"><h2>Calentamiento de hombro</h2><p class="sub">Unos 5 minutos, cada dos días. Banda floja y sin dolor: con ${DOLOR_STOP} sobre 10 o más, sáltatelo.</p>${sin?'<div class="note warn">Enséñaselos a tu fisio: aún no has marcado en Entrenamiento si te permite estos movimientos.</div>':''}
+  ${l.map(x=>`<div class="exrow">${s?`<button class="okb ${hechos.includes(x.id)?'on':''}" data-cal="${x.id}" aria-label="${esc(x.n)}, hecho" aria-pressed="${hechos.includes(x.id)}">✓</button>`:''}<div class="exn"><b>${esc(x.n)} · ${x.d}</b><small>${esc(x.t(c))}</small></div></div>`).join('')}</div>`;
+}
 function fisioLista(c,s){const l=(c.fisio||{}).ej||[];if(!l.length)return'';
  return`<div class="card"><h2>Ejercicios del fisio</h2>${l.map((x,i)=>`<div class="exrow"><button class="okb ${s&&s.fisio&&s.fisio[i]?'on':''}" ${s?`data-fok="${i}"`:'disabled'} aria-label="Hecho">✓</button><div class="exn"><b>${esc(x.n)}</b><small>${esc(x.d||'')}</small></div></div>`).join('')}</div>`}
 function viewHoy(c,m,R){
@@ -1237,11 +1252,11 @@ function viewHoy(c,m,R){
    <p class="muted" style="margin:0 0 10px">Unos ${d.min} minutos${d.cardio?`, con ${d.cardio} de cardio al final`:''}.</p>
    <ol class="hl">${d.ex.map(x=>`<li>${esc(x.e.n)} <span class="muted">${x.sets} × ${esc(x.reps)}</span></li>`).join('')}</ol>
    <div class="row"><button class="primary big" data-ini="${i}">Empezar sesión</button></div>
-   <details style="margin-top:14px"><summary class="muted">Hacer otra sesión</summary><div class="chips" style="margin-top:8px">${P.days.map((x,j)=>`<button class="chip ${j===i?'on':''}" data-ses="${j}">${j+1}. ${esc(x.n)}</button>`).join('')}</div></details></div>`+fisioLista(c,null);
+   <details style="margin-top:14px"><summary class="muted">Hacer otra sesión</summary><div class="chips" style="margin-top:8px">${P.days.map((x,j)=>`<button class="chip ${j===i?'on':''}" data-ses="${j}">${j+1}. ${esc(x.n)}</button>`).join('')}</div></details></div>`+calHTML(c,null)+fisioLista(c,null);
   return h+comeHoy(c,m,R);
  }
  // Sesión en marcha
- h+=`<div class="card"><p class="sub" style="margin:0">${fechaES(s.fecha)}${s.ramp?' · semana suave':''}</p><h2 style="font-size:20px;margin:2px 0 4px">${esc(s.n)}</h2><p class="muted" style="margin:0">Calienta 10 minutos. Apunta cada serie y pulsa ✓.</p></div>`+fisioLista(c,s);
+ h+=`<div class="card"><p class="sub" style="margin:0">${fechaES(s.fecha)}${s.ramp?' · semana suave':''}</p><h2 style="font-size:20px;margin:2px 0 4px">${esc(s.n)}</h2><p class="muted" style="margin:0">Calienta 10 minutos. Apunta cada serie y pulsa ✓.</p></div>`+calHTML(c,s)+fisioLista(c,s);
  s.ex.forEach((x,i)=>{const e=EXI[x.id];if(!e)return;const T=e.fl.includes('T'),kgOn=conPeso(e),g=sugerir(c,x,{ramp:s.ramp,descarga:F.descarga});
   const fin=x.sets.every(z=>z.ok);
   h+=`<div class="card ses ${x.stop?'stop':fin?'done':''}"><div class="dayhead"><h2>${i+1}. ${esc(e.n)}</h2></div>
@@ -1267,6 +1282,7 @@ function fisioCard(c){
  const f=c.fisio||{},mv=MOVS.filter(x=>c.lesiones.includes('hombro')||!x[3]);
  return`<div class="card noprint"><h2>Lo que me permite el fisio</h2><p class="sub">${c.lesiones.includes('hombro')?'Lo que carga el hombro no aparece en la rutina hasta que marques "Sí" o "Suave".':'Lo que marques aquí manda sobre las reglas generales.'} Lo marcado "No" no sale nunca.</p>
   ${mv.map(([k,n,ej])=>{const v=(f.mov||{})[k]||'';return`<div class="movr"><div><b>${n}</b><small class="muted">${ej}</small></div><div class="seg">${[['si','Sí'],['suave','Suave'],['no','No']].map(([a,l])=>`<button type="button" class="${v===a?'on '+a:''}" data-mov="${k}" data-v="${a}">${l}</button>`).join('')}</div></div>`}).join('')}
+  ${c.lesiones.includes('hombro')?`<h3>Calentamiento de hombro</h3><p class="muted" style="font-size:13.5px;margin:0 0 8px">${CAL_H.map(x=>x.n).join(', ')}. Sale en Hoy cada dos días.</p>${seg('calHombro',[['si','Incluirlo'],['no','Quitarlo']],c.calHombro||'si')}`:''}
   <h3>Ejercicios que te ha mandado</h3>${(f.ej||[]).map((x,i)=>`<div class="food"><span><b>${esc(x.n)}</b> ${esc(x.d||'')}</span><button class="swap" data-fdel="${i}">Quitar</button></div>`).join('')||'<p class="muted" style="font-size:13.5px;margin:0 0 8px">Los que añadas saldrán en Hoy, antes de cada sesión.</p>'}
   <div class="grid"><label class="fld"><span>Ejercicio</span><input class="txt" type="text" id="fjN"></label><label class="fld"><span>Series y repeticiones</span><input class="txt" type="text" id="fjD" placeholder="3 × 12, con banda"></label></div>
   <div class="row"><button class="ghost" data-act="addfj">Añadir ejercicio</button></div></div>`;
@@ -1702,6 +1718,7 @@ document.addEventListener('click',e=>{
  if(d.alt&&s){const i=+d.alt,x=s.ex[i],m=metrics(c),R=rules(c,m),a=alternativa(c,R,EXI[x.id],x.cat,x.zona,s.ex.map(y=>y.id));if(a){const q=dosis(a.e,c,R,i,m,faseDe(c)),n=Math.max(1,Math.min(q.sets,x.sets.filter(z=>!z.ok).length||1));x.stop=true;
    s.ex.splice(i+1,0,{id:a.e.id,cat:a.cat,reps:q.reps,rest:q.rest,rpe:q.rpe,suave:!!q.suave,dolor:0,sets:Array.from({length:n},()=>({kg:'',reps:'',ok:false}))});save();repinta()}return}
  if(d.cok&&s){s.cardio.ok=!s.cardio.ok;save();repinta();return}
+ if(d.cal&&s){const a=s.cal=s.cal||[],i=a.indexOf(d.cal);if(i>=0)a.splice(i,1);else a.push(d.cal);save();repinta();return}
  if(d.fok&&s){s.fisio=s.fisio||{};s.fisio[d.fok]=!s.fisio[d.fok];save();repinta();return}
  if(d.mov&&c){c.fisio=c.fisio||{};c.fisio.mov=c.fisio.mov||{};if(c.fisio.mov[d.mov]===d.v)delete c.fisio.mov[d.mov];else c.fisio.mov[d.mov]=d.v;save();repinta();return}
  if(d.fdel&&c){c.fisio.ej.splice(+d.fdel,1);save();repinta();return}
@@ -1741,9 +1758,9 @@ document.addEventListener('click',e=>{
    save();renderMain();scrollTo(0,0);break}
   case'progdel':if(c&&confirm('¿Elegir otra fecha de inicio? Las sesiones registradas no se borran.')){c.prog=null;S.iniF=null;save();renderMain()}break;
   case'sesfin':{if(!s)break;const ex=s.ex.map(x=>({id:x.id,cat:x.cat,reps:x.reps,dolor:+x.dolor||0,zona:x.dolor>=DOLOR_STOP?x.zona||'':'',sets:x.sets.filter(z=>z.ok).map(z=>({kg:z.kg,reps:z.reps}))})).filter(x=>x.sets.length||x.dolor);
-   if(!ex.length&&!(s.cardio&&s.cardio.ok)){toast('No has marcado ninguna serie');break}
+   if(!ex.length&&!(s.cardio&&s.cardio.ok)&&!(s.cal||[]).length){toast('No has marcado ninguna serie');break}
    const faltan=s.ex.filter(x=>!x.stop).reduce((a,x)=>a+x.sets.filter(z=>!z.ok).length,0);if(faltan&&!confirm(`Quedan ${faltan} series sin marcar. ¿Terminar igualmente?`))break;
-   c.sesiones=c.sesiones||[];c.sesiones.push({id:s.id,n:s.n,fecha:s.fecha,ramp:s.ramp,ex,cardio:s.cardio&&s.cardio.ok?s.cardio.min:0});c.sesActual=null;save();renderMain();scrollTo(0,0);toast('Sesión guardada');break}
+   c.sesiones=c.sesiones||[];c.sesiones.push({id:s.id,n:s.n,fecha:s.fecha,ramp:s.ramp,ex,cal:s.cal||[],cardio:s.cardio&&s.cardio.ok?s.cardio.min:0});c.sesActual=null;save();renderMain();scrollTo(0,0);toast('Sesión guardada');break}
   case'sesdel':if(s&&confirm('¿Descartar esta sesión? Se pierde lo que has apuntado.')){c.sesActual=null;save();renderMain();scrollTo(0,0)}break;
   case'addfj':{if(!c)break;const n=$('#fjN').value.trim();if(!n){toast('Escribe el ejercicio');break}c.fisio=c.fisio||{};c.fisio.ej=c.fisio.ej||[];c.fisio.ej.push({n,d:$('#fjD').value.trim()});save();repinta();break}
   case'regen':if(c){c.seed=(+c.seed||1)+1;save();renderMain()}break;
